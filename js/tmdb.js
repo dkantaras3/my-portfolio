@@ -20,7 +20,6 @@ export class TMDBService {
     return Boolean(this.getApiKey());
   }
 
-  // Genre map from TMDB genre ids to names
   static genreMap = {
     28: 'Action',
     12: 'Adventure',
@@ -47,7 +46,6 @@ export class TMDBService {
     const releaseDate = item.release_date || '';
     const releaseYear = releaseDate ? parseInt(releaseDate.split('-')[0], 10) : new Date().getFullYear();
     
-    // Decade calculation
     let decade = '2020s';
     if (releaseYear >= 2020) decade = '2020s';
     else if (releaseYear >= 2010) decade = '2010s';
@@ -65,13 +63,11 @@ export class TMDBService {
       });
     }
 
-    // Determine studio / production company
     let studio = 'Independent';
     if (details.production_companies && details.production_companies.length > 0) {
       studio = details.production_companies[0].name;
     }
 
-    // Extract cast / director
     let director = 'Acclaimed Director';
     let cast = [];
     if (details.credits) {
@@ -114,20 +110,21 @@ export class TMDBService {
       console.warn('TMDB search error:', err);
       return [];
     }
-    static async fetchTrending() {
+  }
+
+  static async fetchPopularPage(page = 1) {
     const key = this.getApiKey();
     if (!key) return [];
 
     try {
-      const res = await fetch(`${TMDB_BASE_URL}/trending/movie/week?api_key=${encodeURIComponent(key)}&language=en-US&page=1`);
+      const res = await fetch(`${TMDB_BASE_URL}/movie/popular?api_key=${encodeURIComponent(key)}&language=en-US&page=${page}`);
       if (!res.ok) return [];
       const data = await res.json();
       return (data.results || []).map(item => this.formatTMDBMovie(item));
     } catch (err) {
-      console.warn('TMDB trending error:', err);
+      console.warn('TMDB popular error:', err);
       return [];
     }
-  }
   }
 
   static async fetchMovieDetails(tmdbId) {
