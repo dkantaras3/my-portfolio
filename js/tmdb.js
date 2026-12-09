@@ -114,6 +114,20 @@ export class TMDBService {
       console.warn('TMDB search error:', err);
       return [];
     }
+    static async fetchTrending() {
+    const key = this.getApiKey();
+    if (!key) return [];
+
+    try {
+      const res = await fetch(`${TMDB_BASE_URL}/trending/movie/week?api_key=${encodeURIComponent(key)}&language=en-US&page=1`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data.results || []).map(item => this.formatTMDBMovie(item));
+    } catch (err) {
+      console.warn('TMDB trending error:', err);
+      return [];
+    }
+  }
   }
 
   static async fetchMovieDetails(tmdbId) {
