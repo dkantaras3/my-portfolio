@@ -1,8 +1,7 @@
-// Curated initial movie dataset spanning iconic studios, genres, and release eras
-// Combines IMDb-style metadata with rich categorization
 export const CURATED_MOVIES = [
   {
     id: "m-oppenheimer",
+    mediaType: "movie",
     title: "Oppenheimer",
     year: 2023,
     decade: "2020s",
@@ -22,6 +21,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-dune2",
+    mediaType: "movie",
     title: "Dune: Part Two",
     year: 2024,
     decade: "2020s",
@@ -40,7 +40,46 @@ export const CURATED_MOVIES = [
     synopsis: "Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family."
   },
   {
+    id: "s-severance",
+    mediaType: "series",
+    title: "Severance",
+    year: 2022,
+    decade: "2020s",
+    studio: "Apple TV+",
+    genres: ["Sci-Fi", "Drama", "Mystery"],
+    rating: 8.7,
+    metascore: 83,
+    runtime: "2 Seasons",
+    certificate: "TV-MA",
+    director: "Dan Erickson",
+    cast: ["Adam Scott", "Zach Cherry", "Britt Lower"],
+    poster: "https://image.tmdb.org/t/p/w500/lFf6LLrQjYldcZItzOkGmMMigP7.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/ixgFmf1X59PUasa2yOCVn82g1y3.jpg",
+    rentalPrice: 5.99,
+    synopsis: "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives."
+  },
+  {
+    id: "d-free-solo",
+    mediaType: "documentary",
+    title: "Free Solo",
+    year: 2018,
+    decade: "2010s",
+    studio: "National Geographic",
+    genres: ["Documentary", "Adventure"],
+    rating: 8.1,
+    metascore: 83,
+    runtime: "100 min",
+    certificate: "PG-13",
+    director: "Elizabeth Chai Vasarhelyi, Jimmy Chin",
+    cast: ["Alex Honnold", "Tommy Caldwell", "Jimmy Chin"],
+    poster: "https://image.tmdb.org/t/p/w500/v4QfYZMACODlWsn9DEbnZp0Y142.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w1280/7s04j9H7nC8A8S9.jpg",
+    rentalPrice: 3.49,
+    synopsis: "Follow Alex Honnold as he becomes the first person to ever free solo climb Yosemite's 3,000-foot high El Capitan wall."
+  },
+  {
     id: "m-past-lives",
+    mediaType: "movie",
     title: "Past Lives",
     year: 2023,
     decade: "2020s",
@@ -59,6 +98,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-eeaao",
+    mediaType: "movie",
     title: "Everything Everywhere All at Once",
     year: 2022,
     decade: "2020s",
@@ -78,6 +118,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-interstellar",
+    mediaType: "movie",
     title: "Interstellar",
     year: 2014,
     decade: "2010s",
@@ -96,6 +137,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-parasite",
+    mediaType: "movie",
     title: "Parasite",
     year: 2019,
     decade: "2010s",
@@ -114,6 +156,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-the-batman",
+    mediaType: "movie",
     title: "The Batman",
     year: 2022,
     decade: "2020s",
@@ -132,6 +175,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-spider-verse",
+    mediaType: "movie",
     title: "Spider-Man: Into the Spider-Verse",
     year: 2018,
     decade: "2010s",
@@ -150,6 +194,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-blade-runner-2049",
+    mediaType: "movie",
     title: "Blade Runner 2049",
     year: 2017,
     decade: "2010s",
@@ -168,6 +213,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-hereditary",
+    mediaType: "movie",
     title: "Hereditary",
     year: 2018,
     decade: "2010s",
@@ -186,6 +232,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-dark-knight",
+    mediaType: "movie",
     title: "The Dark Knight",
     year: 2008,
     decade: "2000s",
@@ -204,6 +251,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-inception",
+    mediaType: "movie",
     title: "Inception",
     year: 2010,
     decade: "2010s",
@@ -222,6 +270,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-whiplash",
+    mediaType: "movie",
     title: "Whiplash",
     year: 2014,
     decade: "2010s",
@@ -240,6 +289,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-matrix",
+    mediaType: "movie",
     title: "The Matrix",
     year: 1999,
     decade: "1990s",
@@ -258,6 +308,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-pulp-fiction",
+    mediaType: "movie",
     title: "Pulp Fiction",
     year: 1994,
     decade: "1990s",
@@ -276,6 +327,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-jurassic-park",
+    mediaType: "movie",
     title: "Jurassic Park",
     year: 1993,
     decade: "1990s",
@@ -294,6 +346,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-spirited-away",
+    mediaType: "movie",
     title: "Spirited Away",
     year: 2001,
     decade: "2000s",
@@ -312,6 +365,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-poor-things",
+    mediaType: "movie",
     title: "Poor Things",
     year: 2023,
     decade: "2020s",
@@ -330,6 +384,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-substance",
+    mediaType: "movie",
     title: "The Substance",
     year: 2024,
     decade: "2020s",
@@ -348,6 +403,7 @@ export const CURATED_MOVIES = [
   },
   {
     id: "m-alien-romulus",
+    mediaType: "movie",
     title: "Alien: Romulus",
     year: 2024,
     decade: "2020s",
@@ -388,6 +444,7 @@ export const GENRES = [
   "Animation",
   "Comedy",
   "Crime",
+  "Documentary",
   "Drama",
   "Horror",
   "Mystery",
