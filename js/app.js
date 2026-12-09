@@ -4,7 +4,8 @@ import { rentalStore } from './rentalStore.js';
 
 // Application State
 const state = {
-  movies: [...CURATED_MOVIES],
+  movies: [...CURATED_MOVIES.map(m => ({ ...m, mediaType: m.mediaType || 'movie' }))],
+  activeMediaType: 'all', // 'all' | 'movie' | 'series' | 'documentary'
   activeStudio: 'All Studios',
   activeGenre: 'All Genres',
   activeDecade: 'All Eras',
@@ -18,6 +19,7 @@ const state = {
 };
 
 let currentTmdbPage = 1;
+const loadedStudios = new Set();
 
 // DOM Element References
 const elements = {
@@ -73,21 +75,36 @@ const elements = {
   toastContainer: document.getElementById('toastContainer')
 };
 
+function mergeNewItems(items) {
+  const existingKeys = new Set(state.movies.map(m => `${m.mediaType}-${m.title.toLowerCase()}`));
+  const uniqueNew = items.filter(m => !existingKeys.has(`${m.mediaType}-${m.title.toLowerCase()}`));
+  if (uniqueNew.length > 0) {
+    state.movies = [...state.movies, ...uniqueNew];
+  }
+}
+
 async function loadMoreFromLibrary(pagesToLoad = 1) {
   if (!TMDBService.hasApiKey()) return;
 
   for (let i = 0; i < pagesToLoad; i++) {
-    const results = await TMDBService.fetchPopularPage(currentTmdbPage);
+    const results = await TMDBService.fetchLibraryPage(currentTmdbPage);
     currentTmdbPage++;
-    if (results.length > 0) {
-      const existingTitles = new Set(state.movies.map(m => m.title.toLowerCase()));
-      const uniqueNew = results.filter(m => !existingTitles.has(m.title.toLowerCase()));
-      state.movies = [...state.movies, ...uniqueNew];
-    }
+    mergeNewItems(results);
   }
 
   renderCatalog();
   ensureLoadMoreButton();
+}
+
+async function loadStudioCatalog(studioName) {
+  if (studioName === 'All Studios' || !TMDBService.hasApiKey() || loadedStudios.has(studioName)) {
+    return;
+  }
+  loadedStudios.add(studioName);
+  showToast(`Loading ${studioName} catalog from TMDB...`, 'film');
+  const results = await TMDBService.fetchByStudio(studioName, 1);
+  mergeNewItems(results);
+  renderCatalog();
 }
 
 function ensureLoadMoreButton() {
@@ -99,7 +116,7 @@ function ensureLoadMoreButton() {
     btnContainer.style.cssText = 'text-align: center; margin: 2.5rem 0;';
     btnContainer.innerHTML = `
       <button id="loadMoreBtn" class="btn-tactile btn-gold py-3 px-6 font-bold rounded-xl shadow-lg">
-        + Load More Films from TMDB Library
+        + Load More Movies, Series &amp; Documentaries
       </button>
     `;
     elements.movieGrid.parentNode.insertBefore(btnContainer, elements.movieGrid.nextSibling);
@@ -107,14 +124,49 @@ function ensureLoadMoreButton() {
   }
 }
 
+// Inject Media Type Filter Bar (All / Movies / Series / Documentaries)
+function setupMediaTypeBar() {
+  if (document.getElementById('mediaTypeFilterBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'mediaTypeFilterBar';
+  bar.className = 'flex flex-wrap items-center gap-2 mb-3';
+  elements.studioFilterPills.parentNode.insertBefore(bar, elements.studioFilterPills);
+  renderMediaTypePills();
+}
+
+function renderMediaTypePills() {
+  const bar = document.getElementById('mediaTypeFilterBar');
+  if (!bar) return;
+
+  const types = [
+    { id: 'all', label: 'All Titles' },
+    { id: 'movie', label: 'Movies' },
+    { id: 'series', label: 'TV Series' },
+    { id: 'documentary', label: 'Documentaries' }
+  ];
+
+  bar.innerHTML = `
+    <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-faint)] mr-1">FORMAT:</span>
+    ${types.map(t => `
+      <button 
+        class="filter-pill ${state.activeMediaType === t.id ? 'active' : ''}" 
+        data-mediatype="${t.id}"
+      >
+        ${t.label}
+      </button>
+    `).join('')}
+  `;
+}
+
 // Initialize Application
 function init() {
   applyTheme(state.theme);
   updateTmdbStatusUI();
+  setupMediaTypeBar();
   setupFilterPills();
   setupEventListeners();
   renderCatalog();
-  loadMoreFromLibrary(5);
+  loadMoreFromLibrary(3);
   updateRentalUI();
 
   rentalStore.subscribe(() => {
@@ -204,18 +256,27 @@ function setupFilterPills() {
 function getFilteredAndSortedMovies() {
   let list = [...state.movies];
 
+  // Media Type filter
+  if (state.activeMediaType !== 'all') {
+    list = list.filter(m => (m.mediaType || 'movie') === state.activeMediaType);
+  }
+
+  // Studio filter
   if (state.activeStudio !== 'All Studios') {
     list = list.filter(m => m.studio === state.activeStudio);
   }
 
+  // Genre filter
   if (state.activeGenre !== 'All Genres') {
     list = list.filter(m => m.genres && m.genres.includes(state.activeGenre));
   }
 
+  // Decade / Era filter
   if (state.activeDecade !== 'All Eras') {
     list = list.filter(m => m.decade === state.activeDecade);
   }
 
+  // Search filter
   if (state.searchQuery.trim()) {
     const q = state.searchQuery.toLowerCase();
     list = list.filter(m => 
@@ -251,9 +312,10 @@ function renderCatalog() {
   const filtered = getFilteredAndSortedMovies();
 
   elements.statFilmCount.textContent = state.movies.length;
-  elements.catalogResultsBadge.textContent = `${filtered.length} Film${filtered.length === 1 ? '' : 's'}`;
+  elements.catalogResultsBadge.textContent = `${filtered.length} Title${filtered.length === 1 ? '' : 's'}`;
   
   const filtersApplied = [];
+  if (state.activeMediaType !== 'all') filtersApplied.push(`Format: ${state.activeMediaType.toUpperCase()}`);
   if (state.activeStudio !== 'All Studios') filtersApplied.push(`Studio: ${state.activeStudio}`);
   if (state.activeGenre !== 'All Genres') filtersApplied.push(`Genre: ${state.activeGenre}`);
   if (state.activeDecade !== 'All Eras') filtersApplied.push(`Era: ${state.activeDecade}`);
@@ -263,7 +325,7 @@ function renderCatalog() {
     elements.activeFilterSummary.textContent = `Filtered by: ${filtersApplied.join(' • ')}`;
     elements.resetFiltersBtn.classList.remove('hidden');
   } else {
-    elements.activeFilterSummary.textContent = 'Showing all curated films';
+    elements.activeFilterSummary.textContent = 'Showing all catalog titles';
     elements.resetFiltersBtn.classList.add('hidden');
   }
 
@@ -278,6 +340,7 @@ function renderCatalog() {
   elements.movieGrid.innerHTML = filtered.map(movie => {
     const isRented = rentalStore.isMovieRented(movie.id);
     const activeRental = isRented ? rentalStore.getActiveRental(movie.id) : null;
+    const typeLabel = movie.mediaType === 'series' ? 'SERIES' : (movie.mediaType === 'documentary' ? 'DOC' : '');
 
     return `
       <article class="movie-card bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden p-3 flex flex-col justify-between group">
@@ -290,10 +353,15 @@ function renderCatalog() {
             onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22450%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%231e293b%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%2394a3b8%22 font-family=%22sans-serif%22%3ECinema Archive%3C/text%3E%3C/svg%3E'"
           />
 
-          <div class="absolute top-2.5 left-2.5 z-10">
+          <div class="absolute top-2.5 left-2.5 z-10 flex items-center gap-1">
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-md text-slate-200 border border-white/10 shadow-sm">
               ${movie.studio}
             </span>
+            ${typeLabel ? `
+              <span class="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-amber-500 text-black shadow-sm">
+                ${typeLabel}
+              </span>
+            ` : ''}
           </div>
 
           <div class="absolute top-2.5 right-2.5 z-10">
@@ -329,7 +397,7 @@ function renderCatalog() {
             <button 
               onclick="window.cineApp.openDetailModal('${movie.id}')" 
               class="flex-1 btn-tactile btn-outline py-1.5 px-2 text-xs"
-              title="View Film Details"
+              title="View Details"
             >
               <i data-lucide="info" class="w-3.5 h-3.5"></i>
               <span>Details</span>
@@ -339,7 +407,7 @@ function renderCatalog() {
               <button 
                 onclick="window.cineApp.openCinemaPlayer('${movie.id}')" 
                 class="btn-tactile bg-emerald-500 text-black hover:bg-emerald-400 py-1.5 px-3 text-xs font-bold"
-                title="Watch Now in Cinema Player"
+                title="Watch Now"
               >
                 <i data-lucide="play" class="w-3.5 h-3.5 fill-black"></i>
                 <span>Watch</span>
@@ -411,7 +479,7 @@ function openDetailModal(movieId) {
         <div>
           <h2 class="text-2xl font-black text-[var(--text-main)] tracking-tight">${movie.title}</h2>
           <p class="text-xs text-[var(--text-faint)] font-medium mt-0.5">
-            ${movie.year} • ${movie.runtime} • Directed by <strong class="text-[var(--text-muted)]">${movie.director || 'Acclaimed Director'}</strong>
+            ${movie.year} • ${movie.runtime} • <strong class="text-[var(--text-muted)]">${movie.director || 'Acclaimed Director'}</strong>
           </p>
         </div>
       </div>
@@ -444,7 +512,7 @@ function openDetailModal(movieId) {
             class="btn-tactile bg-emerald-500 text-black hover:bg-emerald-400 py-2.5 px-6 font-black rounded-xl"
           >
             <i data-lucide="play" class="w-4 h-4 fill-black"></i>
-            <span>Watch Film Now</span>
+            <span>Watch Now</span>
           </button>
         ` : `
           <div class="text-xs text-[var(--text-muted)]">
@@ -534,7 +602,7 @@ function updateRentalUI() {
       <div class="text-center py-12 px-4 rounded-2xl border border-dashed border-[var(--border-subtle)]">
         <i data-lucide="shopping-bag" class="w-10 h-10 text-[var(--text-faint)] mx-auto mb-3"></i>
         <h4 class="font-bold text-sm text-[var(--text-main)] mb-1">Your rental bag is empty</h4>
-        <p class="text-xs text-[var(--text-muted)]">Browse our curated collection and add films to rent on demand.</p>
+        <p class="text-xs text-[var(--text-muted)]">Browse our curated collection and add titles to rent on demand.</p>
       </div>
     `;
     elements.checkoutBtn.disabled = true;
@@ -583,7 +651,7 @@ function updateRentalUI() {
       <div class="text-center py-12 px-4 rounded-2xl border border-dashed border-[var(--border-subtle)]">
         <i data-lucide="tv" class="w-10 h-10 text-[var(--text-faint)] mx-auto mb-3"></i>
         <h4 class="font-bold text-sm text-[var(--text-main)] mb-1">No active rentals right now</h4>
-        <p class="text-xs text-[var(--text-muted)]">When you rent a film, it appears here with a live countdown watch window.</p>
+        <p class="text-xs text-[var(--text-muted)]">When you rent a title, it appears here with a live countdown watch window.</p>
       </div>
     `;
   } else {
@@ -639,7 +707,7 @@ function rentMovieDirectly(movieId, period = '48h') {
 function checkout() {
   const success = rentalStore.checkout();
   if (success) {
-    showToast('🎉 Rental unlocked! Enjoy your movies.', 'sparkles');
+    showToast('🎉 Rental unlocked! Enjoy watching.', 'sparkles');
     state.activeTab = 'active';
     updateDrawerTabUI();
     updateRentalUI();
@@ -660,7 +728,7 @@ function openCinemaPlayer(movieId) {
 
   elements.playerModalBackdrop.classList.remove('opacity-0', 'pointer-events-none');
   lucide.createIcons();
-  showToast(`Starting cinema stream for "${movie.title}"...`, 'play');
+  showToast(`Starting stream for "${movie.title}"...`, 'play');
 }
 
 function closeCinemaPlayer() {
@@ -680,11 +748,9 @@ async function handleSearch(query) {
 
   if (TMDBService.hasApiKey() && query.trim().length >= 3) {
     try {
-      const liveResults = await TMDBService.searchMovies(query);
+      const liveResults = await TMDBService.searchAll(query);
       if (liveResults && liveResults.length > 0) {
-        const existingTitles = new Set(state.movies.map(m => m.title.toLowerCase()));
-        const newMovies = liveResults.filter(m => !existingTitles.has(m.title.toLowerCase()));
-        state.movies = [...state.movies, ...newMovies];
+        mergeNewItems(liveResults);
       }
     } catch (err) {
       console.warn('TMDB live search error:', err);
@@ -697,14 +763,29 @@ async function handleSearch(query) {
 function setupEventListeners() {
   elements.themeToggleBtn.addEventListener('click', toggleTheme);
 
-  elements.studioFilterPills.addEventListener('click', (e) => {
+  // Media Type Pill Clicks
+  const mediaBar = document.getElementById('mediaTypeFilterBar');
+  if (mediaBar) {
+    mediaBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mediatype]');
+      if (!btn) return;
+      state.activeMediaType = btn.dataset.mediatype;
+      renderMediaTypePills();
+      renderCatalog();
+    });
+  }
+
+  // Filter Pill Clicks (Studio) + Dynamic TMDB Studio Fetch
+  elements.studioFilterPills.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-studio]');
     if (!btn) return;
     state.activeStudio = btn.dataset.studio;
     setupFilterPills();
     renderCatalog();
+    await loadStudioCatalog(state.activeStudio);
   });
 
+  // Filter Pill Clicks (Genre)
   elements.genreFilterPills.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-genre]');
     if (!btn) return;
@@ -713,6 +794,7 @@ function setupEventListeners() {
     renderCatalog();
   });
 
+  // Filter Pill Clicks (Decade)
   elements.decadeFilterPills.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-decade]');
     if (!btn) return;
@@ -749,6 +831,7 @@ function setupEventListeners() {
   });
 
   const resetAllFilters = () => {
+    state.activeMediaType = 'all';
     state.activeStudio = 'All Studios';
     state.activeGenre = 'All Genres';
     state.activeDecade = 'All Eras';
@@ -757,6 +840,7 @@ function setupEventListeners() {
     elements.globalSearch.value = '';
     elements.mobileSearch.value = '';
     elements.sortSelect.value = 'rating-desc';
+    renderMediaTypePills();
     setupFilterPills();
     renderCatalog();
     showToast('Filters reset to default', 'rotate-ccw');
@@ -822,7 +906,7 @@ function setupEventListeners() {
       showToast('TMDB API Key removed (Offline mode)', 'info');
     }
     updateTmdbStatusUI();
-    loadMoreFromLibrary(5);
+    loadMoreFromLibrary(3);
     elements.tmdbModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
   });
 
