@@ -1,0 +1,23 @@
+{
+  "name": "cinevault-portfolio",
+  "version": "1.0.0",
+  "description": "Tactile cinema library and rental showcase blending deckerj.com interactivity with IMDb metadata, ready for Google Cloud Run.",
+  "main": "index.html",
+  "scripts": {
+    "start": "python -m http.server 8080",
+    "docker:build": "docker build -t cinevault .",
+    "docker:run": "docker run -p 8080:8080 cinevault",
+    "deploy:cloudrun": "gcloud run deploy cinevault --source . --port 8080 --allow-unauthenticated"
+  },
+  "keywords": [
+    "portfolio",
+    "movies",
+    "cinema",
+    "imdb",
+    "deckerj",
+    "cloud-run",
+    "docker"
+  ],
+  "author": "Antigravity",
+  "license": "MIT"
+}

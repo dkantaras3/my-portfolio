@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineVault — Curated Film Archive & Rental Library</title>
+  <meta name="description" content="A tactile cinema library and rental showcase blending deckerj.com interactivity with IMDb metadata." />
+  
+  <!-- Google Fonts & Tailwind CSS CDN -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="selection:bg-amber-500 selection:text-black">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Sticky Top Navigation -->
+  <header class="sticky top-0 z-40 glass-header px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
+    <!-- Brand -->
+    <div class="flex items-center gap-3 cursor-pointer" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-300 flex items-center justify-center text-black font-black shadow-lg shadow-amber-500/20">
+        <i data-lucide="film" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold tracking-tight text-lg text-[var(--text-main)]">CINE<span class="text-amber-500">VAULT</span></span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 tracking-wider">ARCHIVE</span>
+        </div>
+        <p class="text-xs text-[var(--text-muted)] hidden sm:block">Tactile Film Library & Rentals</p>
+      </div>
+    </div>
+
+    <!-- Center Search Bar -->
+    <div class="flex-1 max-w-md relative hidden md:block">
+      <i data-lucide="search" class="w-4 h-4 text-[var(--text-faint)] absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+      <input 
+        type="text" 
+        id="globalSearch" 
+        placeholder="Search films by title, director, or studio..." 
+        class="w-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] focus:border-amber-500 text-[var(--text-main)] rounded-full pl-10 pr-10 py-2 text-sm outline-none transition-all placeholder-[var(--text-faint)]"
+      />
+      <button id="clearSearchBtn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-faint)] hover:text-[var(--text-main)]">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- TMDB API Connect Button -->
+      <button 
+        id="openTmdbModalBtn" 
+        class="filter-pill flex items-center gap-2 hover:border-amber-500/50"
+        title="Connect live TMDB API key"
+      >
+        <span id="tmdbStatusDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+        <span class="hidden sm:inline text-xs font-semibold" id="tmdbStatusText">TMDB: Offline Ready</span>
+      </button>
+
+      <!-- Theme Switcher -->
+      <button 
+        id="themeToggleBtn" 
+        class="w-10 h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] flex items-center justify-center text-[var(--text-main)] hover:border-[var(--border-hover)] transition-all"
+        title="Toggle Theme"
+      >
+        <i data-lucide="moon" id="themeIcon" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Active Rentals / Drawer Toggle -->
+      <button 
+        id="openDrawerBtn" 
+        class="btn-tactile btn-gold py-2 px-3.5 rounded-xl shadow-lg flex items-center gap-2"
+      >
+        <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+        <span class="hidden sm:inline text-xs font-bold">Rental Bag</span>
+        <span id="navCartBadge" class="bg-black/80 text-amber-400 text-[11px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Search Bar (Only shown on small screens) -->
+  <div class="md:hidden px-4 pt-3">
+    <div class="relative w-full">
+      <i data-lucide="search" class="w-4 h-4 text-[var(--text-faint)] absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+      <input 
+        type="text" 
+        id="mobileSearch" 
+        placeholder="Search films, director, studio..." 
+        class="w-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] rounded-full pl-10 pr-4 py-2 text-sm outline-none"
+      />
+    </div>
+  </div>
+
+  <!-- Hero Banner: Tactile Cinema Showcase -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-8 pt-8 pb-4">
+    <div class="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-gradient-to-br from-[var(--bg-surface)] to-[var(--bg-surface-elevated)] p-6 sm:p-10 shadow-2xl">
+      <!-- Decorative Backdrop Glow -->
+      <div class="absolute -top-24 -right-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold mb-3">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>deckerj.com interactivity × IMDb curated metadata</span>
+          </div>
+          <h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-[var(--text-main)] mb-3">
+            Every Masterpiece, <br class="hidden sm:inline" />
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-200 to-amber-500">
+              Categorized &amp; Streamable.
+            </span>
+          </h1>
+          <p class="text-sm sm:text-base text-[var(--text-muted)] leading-relaxed">
+            Filter iconic cinema by <strong class="text-[var(--text-main)] font-semibold">Studio</strong>, <strong class="text-[var(--text-main)] font-semibold">Genre</strong>, and <strong class="text-[var(--text-main)] font-semibold">Release Year</strong>. Inspect deep details and rent on demand with live countdown watch windows.
+          </p>
+        </div>
+
+        <!-- Metric Cards -->
+        <div class="flex sm:flex-row gap-3 w-full md:w-auto">
+          <div class="flex-1 md:flex-none p-4 rounded-2xl bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)] backdrop-blur-md text-center">
+            <span class="block text-2xl font-black text-amber-400" id="statFilmCount">20</span>
+            <span class="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Films Indexed</span>
+          </div>
+          <div class="flex-1 md:flex-none p-4 rounded-2xl bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)] backdrop-blur-md text-center">
+            <span class="block text-2xl font-black text-emerald-400" id="statStudioCount">12</span>
+            <span class="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Top Studios</span>
+          </div>
+          <div class="flex-1 md:flex-none p-4 rounded-2xl bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)] backdrop-blur-md text-center">
+            <span class="block text-2xl font-black text-sky-400" id="statActiveRentals">0</span>
+            <span class="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Active Rentals</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sticky Filter Bar (deckerj-style tactile pills) -->
+  <section class="sticky top-[69px] z-30 glass-header py-4 px-4 sm:px-8 border-y border-[var(--border-subtle)] shadow-md">
+    <div class="max-w-7xl mx-auto space-y-3">
+      
+      <!-- Studio Row -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <span class="text-xs font-bold text-[var(--text-faint)] uppercase tracking-wider flex items-center gap-1.5 shrink-0 pr-1">
+          <i data-lucide="clapperboard" class="w-3.5 h-3.5 text-amber-500"></i>
+          Studio:
+        </span>
+        <div id="studioFilterPills" class="flex items-center gap-1.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Secondary Row: Genre & Decade + Sort -->
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pt-1 border-t border-[var(--border-subtle)]/50">
+        <!-- Genre & Decade Pills -->
+        <div class="flex items-center gap-4 overflow-x-auto no-scrollbar w-full md:w-auto">
+          <!-- Genre -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-xs font-bold text-[var(--text-faint)] uppercase tracking-wider">Genre:</span>
+            <div id="genreFilterPills" class="flex items-center gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Decade -->
+          <div class="flex items-center gap-1.5 shrink-0 pl-2 border-l border-[var(--border-subtle)]">
+            <span class="text-xs font-bold text-[var(--text-faint)] uppercase tracking-wider">Era:</span>
+            <div id="decadeFilterPills" class="flex items-center gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Sort Dropdown & Reset -->
+        <div class="flex items-center gap-2 shrink-0 self-end md:self-auto">
+          <label for="sortSelect" class="text-xs font-bold text-[var(--text-faint)] uppercase tracking-wider hidden sm:inline">Sort:</label>
+          <select 
+            id="sortSelect" 
+            class="bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs font-semibold rounded-lg px-2.5 py-1.5 outline-none cursor-pointer hover:border-[var(--border-hover)]"
+          >
+            <option value="rating-desc">★ Highest Rated</option>
+            <option value="year-desc">Newest Release</option>
+            <option value="year-asc">Oldest Classics</option>
+            <option value="price-asc">Rental Price: Low to High</option>
+            <option value="title-asc">Title: A-Z</option>
+          </select>
+
+          <button 
+            id="resetFiltersBtn" 
+            class="filter-pill text-xs py-1 px-2.5 hidden"
+            title="Reset all active filters"
+          >
+            <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+            <span>Reset</span>
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Main Content Grid -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-8 py-8">
+    <!-- Results Header -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-2">
+        <h2 class="text-xl font-bold text-[var(--text-main)] tracking-tight" id="catalogHeading">Movie Catalog</h2>
+        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-surface-elevated)] text-[var(--text-muted)] border border-[var(--border-subtle)]" id="catalogResultsBadge">0 Results</span>
+      </div>
+      <div class="text-xs text-[var(--text-faint)]" id="activeFilterSummary">Showing all curated films</div>
+    </div>
+
+    <!-- Movie Cards Grid -->
+    <div id="movieGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 sm:gap-6">
+      <!-- Populated dynamically via JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-20 px-4 rounded-3xl border border-dashed border-[var(--border-subtle)] my-8">
+      <div class="w-16 h-16 rounded-2xl bg-[var(--bg-surface-elevated)] flex items-center justify-center text-amber-500 mx-auto mb-4">
+        <i data-lucide="film-slash" class="w-8 h-8"></i>
+      </div>
+      <h3 class="text-lg font-bold text-[var(--text-main)] mb-1">No movies found</h3>
+      <p class="text-sm text-[var(--text-muted)] max-w-sm mx-auto mb-6">Try clearing your filters or search query to browse our entire movie collection.</p>
+      <button id="emptyStateResetBtn" class="btn-tactile btn-primary">
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        <span>Reset Filters</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Minimalist Tactile Quick-View Popover Modal -->
+  <div id="detailModalBackdrop" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 opacity-0 pointer-events-none transition-opacity duration-200 flex items-center justify-center p-4">
+    <div id="detailModalCard" class="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl transform scale-95 transition-transform duration-200">
+      <!-- Modal Content Populated via JS -->
+      <div id="detailModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Floating Rental Dock (deckerj style) -->
+  <div class="floating-rental-dock">
+    <button 
+      id="dockRentalBtn" 
+      class="bg-gradient-to-r from-amber-500 to-amber-600 text-black font-extrabold px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-3 hover:scale-105 active:scale-95 transition-transform"
+    >
+      <i data-lucide="ticket" class="w-5 h-5"></i>
+      <span class="text-sm font-bold tracking-tight">Rental Bag</span>
+      <span id="dockBadgeCount" class="bg-black text-amber-400 text-xs px-2 py-0.5 rounded-full font-black">0</span>
+    </button>
+  </div>
+
+  <!-- Slide-Over Rental Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop">
+    <aside class="drawer-panel flex flex-col justify-between">
+      <!-- Drawer Header -->
+      <div class="p-5 border-b border-[var(--border-subtle)] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="clapperboard" class="w-5 h-5 text-amber-500"></i>
+          <h3 class="font-extrabold text-lg text-[var(--text-main)]">Rentals &amp; Bag</h3>
+        </div>
+        <button id="closeDrawerBtn" class="w-8 h-8 rounded-lg bg-[var(--bg-surface-elevated)] text-[var(--text-muted)] hover:text-[var(--text-main)] flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Drawer Tabs -->
+      <div class="px-5 pt-4 flex gap-2">
+        <button id="tabBagBtn" class="flex-1 py-2 text-xs font-bold rounded-xl border border-amber-500 bg-amber-500/10 text-amber-400 flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+          <span>Bag (<span id="drawerBagCount">0</span>)</span>
+        </button>
+        <button id="tabActiveBtn" class="flex-1 py-2 text-xs font-bold rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] text-[var(--text-muted)] flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+          <span>Active Rentals (<span id="drawerActiveCount">0</span>)</span>
+        </button>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <!-- Bag View -->
+        <div id="drawerBagView" class="space-y-4">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Active Rentals View -->
+        <div id="drawerActiveView" class="space-y-4 hidden">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Drawer Footer (Checkout Bar) -->
+      <div id="drawerFooter" class="p-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)]">
+        <div class="flex items-center justify-between mb-3 text-sm">
+          <span class="text-[var(--text-muted)] font-medium">Rental Total:</span>
+          <span class="font-black text-lg text-amber-400" id="drawerTotalPrice">$0.00</span>
+        </div>
+        <button id="checkoutBtn" class="w-full btn-tactile btn-gold py-3 text-sm font-black rounded-xl">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>Complete Rental &amp; Unlock</span>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Cinema Theater Player Modal (Simulated Watch Experience) -->
+  <div id="playerModalBackdrop" class="fixed inset-0 bg-black/90 backdrop-blur-xl z-50 opacity-0 pointer-events-none transition-opacity duration-300 flex items-center justify-center p-4">
+    <div class="max-w-4xl w-full bg-[#0a0f1d] border border-slate-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+      <!-- Player Header -->
+      <div class="px-6 py-4 border-b border-slate-800/80 flex items-center justify-between bg-black/40">
+        <div class="flex items-center gap-3">
+          <span class="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
+          <div>
+            <h4 class="font-black text-white text-base" id="playerMovieTitle">Movie Title</h4>
+            <span class="text-xs text-amber-400 font-semibold" id="playerRentalTimeLeft">Active Rental: 47h 59m remaining</span>
+          </div>
+        </div>
+        <button id="closePlayerBtn" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Player Screen Simulation -->
+      <div class="relative aspect-video bg-black flex items-center justify-center overflow-hidden group">
+        <img id="playerBackdropImg" src="" alt="Backdrop" class="absolute inset-0 w-full h-full object-cover opacity-30 filter blur-sm" />
+        
+        <!-- Center Cinema Icon / Play -->
+        <div class="relative z-10 text-center">
+          <button id="playerTogglePlayBtn" class="w-20 h-20 rounded-full bg-amber-500/90 text-black flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all">
+            <i data-lucide="play" class="w-10 h-10 fill-black ml-1"></i>
+          </button>
+          <p class="text-xs text-slate-300 font-mono mt-4 tracking-widest uppercase">4K Ultra HD • Dolby Atmos 7.1</p>
+        </div>
+
+        <!-- Cinema Bottom Bar Controls -->
+        <div class="absolute bottom-0 inset-x-0 p-4 bg-gradient-to-t from-black via-black/70 to-transparent flex flex-col gap-2">
+          <!-- Progress bar -->
+          <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden cursor-pointer">
+            <div id="playerProgressBar" class="bg-amber-500 h-full w-1/4 rounded-full"></div>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-300 font-mono">
+            <div class="flex items-center gap-3">
+              <span id="playerCurrentTime">00:24:18</span>
+              <span>/</span>
+              <span id="playerTotalTime">02:32:00</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <i data-lucide="volume-2" class="w-4 h-4 text-slate-300 cursor-pointer"></i>
+              <i data-lucide="maximize" class="w-4 h-4 text-slate-300 cursor-pointer"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TMDB API Key Connection Modal -->
+  <div id="tmdbModalBackdrop" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 opacity-0 pointer-events-none transition-opacity duration-200 flex items-center justify-center p-4">
+    <div class="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+            <i data-lucide="key" class="w-4 h-4"></i>
+          </div>
+          <h3 class="font-extrabold text-lg text-[var(--text-main)]">TMDB API Settings</h3>
+        </div>
+        <button id="closeTmdbModalBtn" class="text-[var(--text-faint)] hover:text-[var(--text-main)]">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-[var(--text-muted)] leading-relaxed mb-4">
+        CineVault comes packed with a rich offline catalog across iconic studios. To unlock live search and fetch any film across TMDB's million-movie archive, paste your free TMDB API Key below:
+      </p>
+
+      <div class="space-y-3 mb-5">
+        <div>
+          <label for="tmdbApiKeyInput" class="block text-xs font-bold text-[var(--text-main)] mb-1">TMDB API v3 Key:</label>
+          <input 
+            type="password" 
+            id="tmdbApiKeyInput" 
+            placeholder="e.g. 3a7f82b..." 
+            class="w-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] focus:border-amber-500 text-[var(--text-main)] rounded-xl px-3.5 py-2.5 text-xs font-mono outline-none"
+          />
+        </div>
+        <p class="text-[11px] text-[var(--text-faint)]">
+          Don't have a key? You can get a free one in 1 minute at <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer" class="text-amber-500 underline">themoviedb.org</a>.
+        </p>
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <button id="clearTmdbKeyBtn" class="btn-tactile btn-outline text-xs py-2 px-3">
+          Clear Key
+        </button>
+        <button id="saveTmdbKeyBtn" class="btn-tactile btn-gold text-xs py-2 px-4">
+          Save &amp; Connect
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Script (ES Module) -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
