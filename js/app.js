@@ -84,6 +84,26 @@ const elements = {
 };
 
 // Initialize Application
+async function loadTrendingMovies() {
+  if (!TMDBService.hasApiKey()) return;
+  const trending = await TMDBService.fetchTrending();
+  if (trending.length > 0) {
+    const existingTitles = new Set(CURATED_MOVIES.map(m => m.title.toLowerCase()));
+    const newMovies = trending.filter(m => !existingTitles.has(m.title.toLowerCase()));
+    state.movies = [...CURATED_MOVIES, ...newMovies];
+    renderCatalog();
+  }
+}
+
+// Initialize Application
+function init() {
+  applyTheme(state.theme);
+  updateTmdbStatusUI();
+  setupFilterPills();
+  setupEventListeners();
+  renderCatalog();
+  loadTrendingMovies(); // <-- ΕΔΩ την καλείς για να τρέξει μόλις ανοίξει η σελίδα
+  updateRentalUI();
 function init() {
   applyTheme(state.theme);
   updateTmdbStatusUI();
@@ -855,6 +875,19 @@ function setupEventListeners() {
       showToast('TMDB API Key removed (Offline mode)', 'info');
     }
     updateTmdbStatusUI();
+    elements.saveTmdbKeyBtn.addEventListener('click', () => {
+    const key = elements.tmdbApiKeyInput.value.trim();
+    if (key) {
+      TMDBService.setApiKey(key);
+      showToast('TMDB API Key connected!', 'check-circle');
+    } else {
+      TMDBService.setApiKey('');
+      showToast('TMDB API Key removed (Offline mode)', 'info');
+    }
+    updateTmdbStatusUI();
+    loadTrendingMovies(); // <-- ΕΔΩ την καλείς για να φορτώσει τις ταινίες μόλις πατήσεις Save
+    elements.tmdbModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
+  });
     elements.tmdbModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
   });
 
