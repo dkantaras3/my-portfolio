@@ -10,12 +10,14 @@ const state = {
   activeDecade: 'All Eras',
   searchQuery: '',
   sortBy: 'rating-desc',
-  activeTab: 'bag', // 'bag' | 'active'
+  activeTab: 'bag',
   selectedMovieForModal: null,
   activeMovieForPlayer: null,
   isPlaying: false,
   theme: localStorage.getItem('cinevault_theme') || 'dark'
 };
+
+let currentTmdbPage = 1;
 
 // DOM Element References
 const elements = {
@@ -35,17 +37,11 @@ const elements = {
   statFilmCount: document.getElementById('statFilmCount'),
   statStudioCount: document.getElementById('statStudioCount'),
   statActiveRentals: document.getElementById('statActiveRentals'),
-  
-  // Theme Toggle
   themeToggleBtn: document.getElementById('themeToggleBtn'),
   themeIcon: document.getElementById('themeIcon'),
-
-  // Detail Modal
   detailModalBackdrop: document.getElementById('detailModalBackdrop'),
   detailModalCard: document.getElementById('detailModalCard'),
   detailModalContent: document.getElementById('detailModalContent'),
-
-  // Drawer & Floating Dock
   dockRentalBtn: document.getElementById('dockRentalBtn'),
   dockBadgeCount: document.getElementById('dockBadgeCount'),
   navCartBadge: document.getElementById('navCartBadge'),
@@ -60,16 +56,12 @@ const elements = {
   drawerTotalPrice: document.getElementById('drawerTotalPrice'),
   drawerFooter: document.getElementById('drawerFooter'),
   checkoutBtn: document.getElementById('checkoutBtn'),
-
-  // Cinema Player Modal
   playerModalBackdrop: document.getElementById('playerModalBackdrop'),
   playerMovieTitle: document.getElementById('playerMovieTitle'),
   playerRentalTimeLeft: document.getElementById('playerRentalTimeLeft'),
   playerBackdropImg: document.getElementById('playerBackdropImg'),
   playerTogglePlayBtn: document.getElementById('playerTogglePlayBtn'),
   closePlayerBtn: document.getElementById('closePlayerBtn'),
-
-  // TMDB Modal
   openTmdbModalBtn: document.getElementById('openTmdbModalBtn'),
   tmdbModalBackdrop: document.getElementById('tmdbModalBackdrop'),
   closeTmdbModalBtn: document.getElementById('closeTmdbModalBtn'),
@@ -78,20 +70,40 @@ const elements = {
   clearTmdbKeyBtn: document.getElementById('clearTmdbKeyBtn'),
   tmdbStatusDot: document.getElementById('tmdbStatusDot'),
   tmdbStatusText: document.getElementById('tmdbStatusText'),
-
-  // Toast Container
   toastContainer: document.getElementById('toastContainer')
 };
 
-// Initialize Application
-async function loadTrendingMovies() {
+async function loadMoreFromLibrary(pagesToLoad = 1) {
   if (!TMDBService.hasApiKey()) return;
-  const trending = await TMDBService.fetchTrending();
-  if (trending.length > 0) {
-    const existingTitles = new Set(CURATED_MOVIES.map(m => m.title.toLowerCase()));
-    const newMovies = trending.filter(m => !existingTitles.has(m.title.toLowerCase()));
-    state.movies = [...CURATED_MOVIES, ...newMovies];
-    renderCatalog();
+
+  for (let i = 0; i < pagesToLoad; i++) {
+    const results = await TMDBService.fetchPopularPage(currentTmdbPage);
+    currentTmdbPage++;
+    if (results.length > 0) {
+      const existingTitles = new Set(state.movies.map(m => m.title.toLowerCase()));
+      const uniqueNew = results.filter(m => !existingTitles.has(m.title.toLowerCase()));
+      state.movies = [...state.movies, ...uniqueNew];
+    }
+  }
+
+  renderCatalog();
+  ensureLoadMoreButton();
+}
+
+function ensureLoadMoreButton() {
+  if (!TMDBService.hasApiKey()) return;
+  let btnContainer = document.getElementById('loadMoreContainer');
+  if (!btnContainer) {
+    btnContainer = document.createElement('div');
+    btnContainer.id = 'loadMoreContainer';
+    btnContainer.style.cssText = 'text-align: center; margin: 2.5rem 0;';
+    btnContainer.innerHTML = `
+      <button id="loadMoreBtn" class="btn-tactile btn-gold py-3 px-6 font-bold rounded-xl shadow-lg">
+        + Load More Films from TMDB Library
+      </button>
+    `;
+    elements.movieGrid.parentNode.insertBefore(btnContainer, elements.movieGrid.nextSibling);
+    document.getElementById('loadMoreBtn').addEventListener('click', () => loadMoreFromLibrary(2));
   }
 }
 
@@ -102,26 +114,17 @@ function init() {
   setupFilterPills();
   setupEventListeners();
   renderCatalog();
-  loadTrendingMovies(); // <-- ΕΔΩ την καλείς για να τρέξει μόλις ανοίξει η σελίδα
-  updateRentalUI();
-function init() {
-  applyTheme(state.theme);
-  updateTmdbStatusUI();
-  setupFilterPills();
-  setupEventListeners();
-  renderCatalog();
+  loadMoreFromLibrary(5);
   updateRentalUI();
 
-  // Subscribe to rentalStore changes
   rentalStore.subscribe(() => {
     updateRentalUI();
-    renderCatalog(); // Re-render to refresh badges and watch buttons
+    renderCatalog();
   });
 
   lucide.createIcons();
 }
 
-// Toast Notifications
 function showToast(message, icon = 'check-circle') {
   const toast = document.createElement('div');
   toast.className = 'toast';
@@ -140,7 +143,6 @@ function showToast(message, icon = 'check-circle') {
   }, 3200);
 }
 
-// Theme Management
 function applyTheme(theme) {
   state.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
@@ -160,7 +162,6 @@ function toggleTheme() {
   showToast(`Switched to ${nextTheme === 'dark' ? 'Cinema Dark' : 'Clean Light'} mode`, 'sparkles');
 }
 
-// TMDB Status UI
 function updateTmdbStatusUI() {
   if (TMDBService.hasApiKey()) {
     elements.tmdbStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
@@ -171,9 +172,7 @@ function updateTmdbStatusUI() {
   }
 }
 
-// Setup Tactile Filter Pills
 function setupFilterPills() {
-  // Studio Pills
   elements.studioFilterPills.innerHTML = STUDIOS.map(studio => `
     <button 
       class="filter-pill ${studio === state.activeStudio ? 'active' : ''}" 
@@ -183,7 +182,6 @@ function setupFilterPills() {
     </button>
   `).join('');
 
-  // Genre Pills
   elements.genreFilterPills.innerHTML = GENRES.map(genre => `
     <button 
       class="filter-pill ${genre === state.activeGenre ? 'active' : ''}" 
@@ -193,7 +191,6 @@ function setupFilterPills() {
     </button>
   `).join('');
 
-  // Decade Pills
   elements.decadeFilterPills.innerHTML = DECADES.map(decade => `
     <button 
       class="filter-pill ${decade === state.activeDecade ? 'active' : ''}" 
@@ -204,26 +201,21 @@ function setupFilterPills() {
   `).join('');
 }
 
-// Filter and Sort Logic
 function getFilteredAndSortedMovies() {
   let list = [...state.movies];
 
-  // Studio filter
   if (state.activeStudio !== 'All Studios') {
     list = list.filter(m => m.studio === state.activeStudio);
   }
 
-  // Genre filter
   if (state.activeGenre !== 'All Genres') {
     list = list.filter(m => m.genres && m.genres.includes(state.activeGenre));
   }
 
-  // Decade / Era filter
   if (state.activeDecade !== 'All Eras') {
     list = list.filter(m => m.decade === state.activeDecade);
   }
 
-  // Search filter
   if (state.searchQuery.trim()) {
     const q = state.searchQuery.toLowerCase();
     list = list.filter(m => 
@@ -235,7 +227,6 @@ function getFilteredAndSortedMovies() {
     );
   }
 
-  // Sorting
   list.sort((a, b) => {
     switch (state.sortBy) {
       case 'rating-desc':
@@ -256,15 +247,12 @@ function getFilteredAndSortedMovies() {
   return list;
 }
 
-// Render Movie Catalog Grid
 function renderCatalog() {
   const filtered = getFilteredAndSortedMovies();
 
-  // Metrics update
   elements.statFilmCount.textContent = state.movies.length;
   elements.catalogResultsBadge.textContent = `${filtered.length} Film${filtered.length === 1 ? '' : 's'}`;
   
-  // Filter summary text
   const filtersApplied = [];
   if (state.activeStudio !== 'All Studios') filtersApplied.push(`Studio: ${state.activeStudio}`);
   if (state.activeGenre !== 'All Genres') filtersApplied.push(`Genre: ${state.activeGenre}`);
@@ -293,7 +281,6 @@ function renderCatalog() {
 
     return `
       <article class="movie-card bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden p-3 flex flex-col justify-between group">
-        <!-- Poster & Badges -->
         <div class="poster-container mb-3 cursor-pointer" onclick="window.cineApp.openDetailModal('${movie.id}')">
           <img 
             src="${movie.poster || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22450%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%231e293b%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%2394a3b8%22 font-family=%22sans-serif%22%3ENo Poster%3C/text%3E%3C/svg%3E'}" 
@@ -303,14 +290,12 @@ function renderCatalog() {
             onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22450%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%231e293b%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22%2394a3b8%22 font-family=%22sans-serif%22%3ECinema Archive%3C/text%3E%3C/svg%3E'"
           />
 
-          <!-- Studio Badge Tag -->
           <div class="absolute top-2.5 left-2.5 z-10">
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-md text-slate-200 border border-white/10 shadow-sm">
               ${movie.studio}
             </span>
           </div>
 
-          <!-- IMDb Rating Top Right -->
           <div class="absolute top-2.5 right-2.5 z-10">
             <span class="imdb-badge px-2 py-0.5 rounded-full bg-black/80 backdrop-blur-md border border-white/10 shadow-sm">
               <i data-lucide="star" class="w-3 h-3 fill-amber-400 text-amber-400"></i>
@@ -318,7 +303,6 @@ function renderCatalog() {
             </span>
           </div>
 
-          <!-- Active Rental Banner if Rented -->
           ${isRented ? `
             <div class="absolute bottom-2.5 inset-x-2.5 z-10 bg-emerald-500/90 backdrop-blur-md text-black font-extrabold text-[11px] py-1 px-2 rounded-lg text-center shadow-lg flex items-center justify-center gap-1.5">
               <i data-lucide="clock" class="w-3 h-3"></i>
@@ -327,15 +311,12 @@ function renderCatalog() {
           ` : ''}
         </div>
 
-        <!-- Metadata & Actions -->
         <div>
-          <!-- Genre & Year -->
           <div class="flex items-center justify-between text-[11px] text-[var(--text-faint)] font-medium mb-1">
             <span>${movie.year} • ${movie.certificate || 'PG-13'}</span>
             <span class="truncate max-w-[100px] text-right">${movie.genres.slice(0, 2).join(', ')}</span>
           </div>
 
-          <!-- Movie Title -->
           <h3 
             class="font-bold text-sm sm:text-base text-[var(--text-main)] leading-snug line-clamp-1 group-hover:text-amber-400 transition-colors cursor-pointer mb-2.5" 
             title="${movie.title}"
@@ -344,7 +325,6 @@ function renderCatalog() {
             ${movie.title}
           </h3>
 
-          <!-- Card Bottom Action Row -->
           <div class="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
             <button 
               onclick="window.cineApp.openDetailModal('${movie.id}')" 
@@ -383,7 +363,6 @@ function renderCatalog() {
   lucide.createIcons();
 }
 
-// Minimalist Tactile Quick-View Popover Modal
 function openDetailModal(movieId) {
   const movie = state.movies.find(m => m.id === movieId);
   if (!movie) return;
@@ -393,7 +372,6 @@ function openDetailModal(movieId) {
   const activeRental = isRented ? rentalStore.getActiveRental(movie.id) : null;
 
   elements.detailModalContent.innerHTML = `
-    <!-- Modal Header Backdrop & Close -->
     <div class="relative h-44 sm:h-52 overflow-hidden bg-slate-900">
       <img 
         src="${movie.backdrop || movie.poster}" 
@@ -409,7 +387,6 @@ function openDetailModal(movieId) {
         <i data-lucide="x" class="w-4 h-4"></i>
       </button>
 
-      <!-- Quick Header Tags -->
       <div class="absolute top-4 left-4 z-10 flex items-center gap-2">
         <span class="text-xs font-bold px-3 py-1 rounded-full bg-black/70 backdrop-blur-md text-amber-400 border border-amber-500/30">
           ${movie.studio}
@@ -419,7 +396,6 @@ function openDetailModal(movieId) {
         </span>
       </div>
 
-      <!-- Rating Overlay -->
       <div class="absolute bottom-3 right-4 z-10 flex items-center gap-2">
         <span class="imdb-badge px-2.5 py-1 rounded-lg bg-black/80 backdrop-blur-md border border-amber-500/30">
           <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
@@ -430,7 +406,6 @@ function openDetailModal(movieId) {
       </div>
     </div>
 
-    <!-- Modal Body -->
     <div class="p-6">
       <div class="flex items-start justify-between gap-4 mb-2">
         <div>
@@ -441,7 +416,6 @@ function openDetailModal(movieId) {
         </div>
       </div>
 
-      <!-- Genre Pills -->
       <div class="flex flex-wrap gap-1.5 my-3">
         ${movie.genres.map(g => `
           <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
@@ -450,18 +424,15 @@ function openDetailModal(movieId) {
         `).join('')}
       </div>
 
-      <!-- Plot Synopsis -->
       <p class="text-sm text-[var(--text-muted)] leading-relaxed mb-4">
         ${movie.synopsis}
       </p>
 
-      <!-- Lead Cast -->
       <div class="mb-6 text-xs text-[var(--text-faint)]">
         <span class="font-bold text-[var(--text-main)] uppercase tracking-wider">Starring:</span> 
         <span class="text-[var(--text-muted)]">${movie.cast ? movie.cast.join(', ') : 'Ensemble Cast'}</span>
       </div>
 
-      <!-- Modal Bottom Actions -->
       <div class="flex items-center justify-between gap-3 pt-4 border-t border-[var(--border-subtle)]">
         ${isRented ? `
           <div class="flex items-center gap-2 text-xs text-emerald-400 font-bold">
@@ -513,7 +484,6 @@ function closeDetailModal() {
   state.selectedMovieForModal = null;
 }
 
-// Drawer & Rental Actions
 function toggleDrawer(forceOpen = null, tab = null) {
   const isOpen = !elements.drawerBackdrop.classList.contains('open');
   const shouldOpen = forceOpen !== null ? forceOpen : isOpen;
@@ -550,18 +520,15 @@ function updateRentalUI() {
   const cart = rentalStore.cart;
   const rentals = rentalStore.getActiveRentals();
 
-  // Badges update
   elements.navCartBadge.textContent = cart.length;
   elements.dockBadgeCount.textContent = cart.length + rentals.length;
   elements.drawerBagCount.textContent = cart.length;
   elements.drawerActiveCount.textContent = rentals.length;
   elements.statActiveRentals.textContent = rentals.length;
 
-  // Calculate cart total
   const total = cart.reduce((sum, item) => sum + item.price, 0);
   elements.drawerTotalPrice.textContent = `$${total.toFixed(2)}`;
 
-  // Render Bag items
   if (cart.length === 0) {
     elements.drawerBagView.innerHTML = `
       <div class="text-center py-12 px-4 rounded-2xl border border-dashed border-[var(--border-subtle)]">
@@ -611,7 +578,6 @@ function updateRentalUI() {
     `).join('');
   }
 
-  // Render Active Rentals
   if (rentals.length === 0) {
     elements.drawerActiveView.innerHTML = `
       <div class="text-center py-12 px-4 rounded-2xl border border-dashed border-[var(--border-subtle)]">
@@ -635,7 +601,6 @@ function updateRentalUI() {
           </div>
           <h4 class="font-bold text-sm text-[var(--text-main)] truncate">${r.movie.title}</h4>
           
-          <!-- Live Countdown Timer -->
           <div class="text-[11px] font-mono text-amber-400 font-bold mt-1 flex items-center gap-1">
             <i data-lucide="clock" class="w-3 h-3"></i>
             <span>${r.remainingFormatted}</span>
@@ -682,7 +647,6 @@ function checkout() {
   }
 }
 
-// Cinema Theater Player Modal Simulation
 function openCinemaPlayer(movieId) {
   const movie = state.movies.find(m => m.id === movieId);
   if (!movie) return;
@@ -705,7 +669,6 @@ function closeCinemaPlayer() {
   state.isPlaying = false;
 }
 
-// TMDB Live Search Handling
 async function handleSearch(query) {
   state.searchQuery = query;
 
@@ -715,15 +678,13 @@ async function handleSearch(query) {
     elements.clearSearchBtn.classList.add('hidden');
   }
 
-  // If TMDB key is connected and query has 3+ chars, optionally fetch TMDB live results
   if (TMDBService.hasApiKey() && query.trim().length >= 3) {
     try {
       const liveResults = await TMDBService.searchMovies(query);
       if (liveResults && liveResults.length > 0) {
-        // Merge without duplicate IDs
-        const existingIds = new Set(CURATED_MOVIES.map(m => m.id));
-        const newMovies = liveResults.filter(m => !existingIds.has(m.id));
-        state.movies = [...CURATED_MOVIES, ...newMovies];
+        const existingTitles = new Set(state.movies.map(m => m.title.toLowerCase()));
+        const newMovies = liveResults.filter(m => !existingTitles.has(m.title.toLowerCase()));
+        state.movies = [...state.movies, ...newMovies];
       }
     } catch (err) {
       console.warn('TMDB live search error:', err);
@@ -733,12 +694,9 @@ async function handleSearch(query) {
   renderCatalog();
 }
 
-// Setup Event Listeners
 function setupEventListeners() {
-  // Theme Toggle
   elements.themeToggleBtn.addEventListener('click', toggleTheme);
 
-  // Filter Pill Clicks (Studio)
   elements.studioFilterPills.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-studio]');
     if (!btn) return;
@@ -747,7 +705,6 @@ function setupEventListeners() {
     renderCatalog();
   });
 
-  // Filter Pill Clicks (Genre)
   elements.genreFilterPills.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-genre]');
     if (!btn) return;
@@ -756,7 +713,6 @@ function setupEventListeners() {
     renderCatalog();
   });
 
-  // Filter Pill Clicks (Decade)
   elements.decadeFilterPills.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-decade]');
     if (!btn) return;
@@ -765,13 +721,11 @@ function setupEventListeners() {
     renderCatalog();
   });
 
-  // Sort Selection
   elements.sortSelect.addEventListener('change', (e) => {
     state.sortBy = e.target.value;
     renderCatalog();
   });
 
-  // Search Inputs
   let debounceTimeout;
   const onSearchInput = (val) => {
     clearTimeout(debounceTimeout);
@@ -794,7 +748,6 @@ function setupEventListeners() {
     handleSearch('');
   });
 
-  // Reset Filters Buttons
   const resetAllFilters = () => {
     state.activeStudio = 'All Studios';
     state.activeGenre = 'All Genres';
@@ -812,7 +765,6 @@ function setupEventListeners() {
   elements.resetFiltersBtn.addEventListener('click', resetAllFilters);
   elements.emptyStateResetBtn.addEventListener('click', resetAllFilters);
 
-  // Drawer Toggles
   elements.dockRentalBtn.addEventListener('click', () => toggleDrawer(true));
   document.getElementById('openDrawerBtn').addEventListener('click', () => toggleDrawer(true));
   elements.closeDrawerBtn.addEventListener('click', () => toggleDrawer(false));
@@ -820,7 +772,6 @@ function setupEventListeners() {
     if (e.target === elements.drawerBackdrop) toggleDrawer(false);
   });
 
-  // Drawer Tabs
   elements.tabBagBtn.addEventListener('click', () => {
     state.activeTab = 'bag';
     updateDrawerTabUI();
@@ -830,15 +781,12 @@ function setupEventListeners() {
     updateDrawerTabUI();
   });
 
-  // Checkout
   elements.checkoutBtn.addEventListener('click', checkout);
 
-  // Modal Backdrop Close
   elements.detailModalBackdrop.addEventListener('click', (e) => {
     if (e.target === elements.detailModalBackdrop) closeDetailModal();
   });
 
-  // Player Close & Play/Pause Simulation
   elements.closePlayerBtn.addEventListener('click', closeCinemaPlayer);
   elements.playerModalBackdrop.addEventListener('click', (e) => {
     if (e.target === elements.playerModalBackdrop) closeCinemaPlayer();
@@ -849,7 +797,6 @@ function setupEventListeners() {
     showToast(state.isPlaying ? 'Playback resumed' : 'Playback paused', state.isPlaying ? 'play' : 'pause');
   });
 
-  // TMDB Modal
   elements.openTmdbModalBtn.addEventListener('click', () => {
     elements.tmdbApiKeyInput.value = TMDBService.getApiKey();
     elements.tmdbModalBackdrop.classList.remove('opacity-0', 'pointer-events-none');
@@ -875,19 +822,7 @@ function setupEventListeners() {
       showToast('TMDB API Key removed (Offline mode)', 'info');
     }
     updateTmdbStatusUI();
-    elements.saveTmdbKeyBtn.addEventListener('click', () => {
-    const key = elements.tmdbApiKeyInput.value.trim();
-    if (key) {
-      TMDBService.setApiKey(key);
-      showToast('TMDB API Key connected!', 'check-circle');
-    } else {
-      TMDBService.setApiKey('');
-      showToast('TMDB API Key removed (Offline mode)', 'info');
-    }
-    updateTmdbStatusUI();
-    loadTrendingMovies(); // <-- ΕΔΩ την καλείς για να φορτώσει τις ταινίες μόλις πατήσεις Save
-    elements.tmdbModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
-  });
+    loadMoreFromLibrary(5);
     elements.tmdbModalBackdrop.classList.add('opacity-0', 'pointer-events-none');
   });
 
@@ -898,7 +833,6 @@ function setupEventListeners() {
     showToast('TMDB key cleared. Running offline.', 'info');
   });
 
-  // Keyboard shortcut: Escape to close modals
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeDetailModal();
@@ -909,7 +843,6 @@ function setupEventListeners() {
   });
 }
 
-// Global CineApp interface for inline card callbacks
 window.cineApp = {
   openDetailModal,
   closeDetailModal,
@@ -919,5 +852,4 @@ window.cineApp = {
   openCinemaPlayer
 };
 
-// Start application on DOM ready
 document.addEventListener('DOMContentLoaded', init);
